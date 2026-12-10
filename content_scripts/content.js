@@ -120,8 +120,11 @@
       try {
         const img = document.createElement('img');
         // chrome.runtime.getURL is available in content scripts for extensions
-        img.src = chrome && chrome.runtime && chrome.runtime.getURL
-          ? chrome.runtime.getURL(`assets/grades/grade-${g}.svg`)
+        // Firefox exposes `browser`; Chromium exposes `chrome`. Both provide runtime.getURL.
+        const runtime = (globalThis.browser && globalThis.browser.runtime)
+          || (globalThis.chrome && globalThis.chrome.runtime);
+        img.src = runtime && runtime.getURL
+          ? runtime.getURL(`assets/grades/grade-${g}.svg`)
           : `assets/grades/grade-${g}.svg`;
         img.alt = g;
         img.className = 'gu-card-img';

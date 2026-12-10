@@ -3,6 +3,17 @@
   "name": "Grade Unboxing",
   "version": "1.1.0",
   "description": "Hide numeric/letter grades on studentweb and replace them with a CS:GO-style case-opening animation.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "grade-unboxing@example.com",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
   "host_permissions": [
     "https://fsweb.no/*"
   ],
