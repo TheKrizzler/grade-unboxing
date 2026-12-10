@@ -4,10 +4,20 @@ A Chrome extension that hides grades on https://fsweb.no/studentweb/resultater.j
 
 ## Installation
 
+### Chromium
+
 1. Open Chrome and go to `chrome://extensions/`.
 2. Enable "Developer mode" (top-right toggle).
 3. Click "Load unpacked" and select the `grade-unboxing` folder.
 4. Navigate to https://fsweb.no/studentweb/resultater.jsf and log in.
+
+### Firefox
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click "Load Temporary Add-on…" and select `manifest.json` in the `grade-unboxing` folder.
+3. Navigate to https://fsweb.no/studentweb/resultater.jsf and log in.
+
+Temporary add-ons are removed when Firefox restarts. For a permanent install, the extension must be signed through addons.mozilla.org. Before signing, replace the placeholder `browser_specific_settings.gecko.id` in `manifest.json`.
 
 ## How it works
 
