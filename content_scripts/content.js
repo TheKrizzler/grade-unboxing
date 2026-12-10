@@ -7,11 +7,24 @@
   const GRADE_OPTIONS = ['A','B','C','D','E','F'];
   // Pass/fail assessments ("Godkjent" / "Ikke godkjent") have no letter grades.
   // Card keys map to assets/grades/grade-<key>.svg.
-  const PASS_FAIL_OPTIONS = ['pass','fail'];
+  const FILLER_COUNT = 28; // random cards: 24 before the reveal card, 4 after
+
+  // Pass/fail rail: the whole rail is 25-50% 'pass' (B) cards, the rest are 'fail' (S).
+  // The count is random per opening, and the reveal card counts toward it.
+  function passFailFiller(finalKey) {
+    const passTotal = Math.round((FILLER_COUNT + 1) * (0.25 + Math.random() * 0.25));
+    const passFiller = passTotal - (finalKey === 'pass' ? 1 : 0);
+    const filler = Array.from({ length: FILLER_COUNT }, (_, i) => (i < passFiller ? 'pass' : 'fail'));
+    for (let i = filler.length - 1; i > 0; i--) { // shuffle
+      const j = Math.floor(Math.random() * (i + 1));
+      [filler[i], filler[j]] = [filler[j], filler[i]];
+    }
+    return filler;
+  }
 
   // Returns the card key for the real result, or null for letter grades.
   function passFailKey(text) {
-    if (/^ikke\s+(godkjent|bestått)/i.test(text)) return 'fail';
+    if (/^(ikke\s+(godkjent|bestått)|stryk)/i.test(text)) return 'fail';
     if (/^(godkjent|bestått)/i.test(text)) return 'pass';
     return null;
   }
@@ -62,18 +75,10 @@
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
-  function buildSequence(finalKey, options) {
-    const pick = () => options[Math.floor(Math.random() * options.length)];
-    const total = 24; // random cards before the final reveal
-    const seq = [];
-    for (let i = 0; i < total; i++) seq.push(pick());
-
-    // the actual reveal card
-    seq.push(finalKey);
+  function buildSequence(finalKey, filler) {
+    const seq = [...filler.slice(0, 24), finalKey];
     seq._finalIndex = seq.length - 1;
-
-    // small padding after the reveal so the rail doesn't end abruptly
-    for (let p = 0; p < 4; p++) seq.push(pick());
+    seq.push(...filler.slice(24)); // padding so the rail doesn't end abruptly
     return seq;
   }
 
@@ -101,8 +106,9 @@
     const rail = overlay.querySelector('.gu-rail');
     const finalKey = passFailKey(finalGrade);
     const seq = finalKey
-      ? buildSequence(finalKey, PASS_FAIL_OPTIONS)
-      : buildSequence(finalGrade, GRADE_OPTIONS);
+      ? buildSequence(finalKey, passFailFiller(finalKey))
+      : buildSequence(finalGrade, Array.from({ length: FILLER_COUNT },
+          () => GRADE_OPTIONS[Math.floor(Math.random() * GRADE_OPTIONS.length)]));
     const finalIndex = seq._finalIndex != null ? seq._finalIndex : (seq.length - 1);
     let revealed = false;
 
