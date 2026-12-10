@@ -5,6 +5,16 @@
 
 (() => {
   const GRADE_OPTIONS = ['A','B','C','D','E','F'];
+  // Pass/fail assessments ("Godkjent" / "Ikke godkjent") have no letter grades.
+  // Card keys map to assets/grades/grade-<key>.svg.
+  const PASS_FAIL_OPTIONS = ['pass','fail'];
+
+  // Returns the card key for the real result, or null for letter grades.
+  function passFailKey(text) {
+    if (/^ikke\s+(godkjent|bestått)/i.test(text)) return 'fail';
+    if (/^(godkjent|bestått)/i.test(text)) return 'pass';
+    return null;
+  }
 
   function log(...args){
     // console.debug('GradeUnboxing:', ...args);
@@ -52,34 +62,18 @@
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
-  function buildSequence(finalGrade) {
+  function buildSequence(finalKey, options) {
+    const pick = () => options[Math.floor(Math.random() * options.length)];
+    const total = 24; // random cards before the final reveal
     const seq = [];
-    // produce a moderately sized pseudo-random list of grades. We'll choose
-    // a tentative selection index (where a small celebration happens) before
-    // the final reveal at the very end. This keeps the animation reasonably
-    // short but makes it unclear which occurrence is the actual final reveal.
-    const total = 24; // total cards (not including final reveal)
-    for (let i = 0; i < total; i++) {
-      seq.push(GRADE_OPTIONS[Math.floor(Math.random() * GRADE_OPTIONS.length)]);
-    }
+    for (let i = 0; i < total; i++) seq.push(pick());
 
-    // choose a tentative selection index somewhere in the last quarter (but not the last element)
-    const tentativeIndex = Math.floor(total * (0.6 + Math.random() * 0.25));
-    seq[tentativeIndex] = finalGrade; // ensure a visible candidate
+    // the actual reveal card
+    seq.push(finalKey);
+    seq._finalIndex = seq.length - 1;
 
-    // now push the actual reveal card and record its index
-    seq.push(finalGrade);
-    const finalIndex = seq.length - 1;
-
-    // add a small padding of random grades after the reveal so the rail doesn't end abruptly
-    const paddingCount = 4;
-    for (let p = 0; p < paddingCount; p++) {
-      seq.push(GRADE_OPTIONS[Math.floor(Math.random() * GRADE_OPTIONS.length)]);
-    }
-
-    // attach metadata so caller can inspect indices
-    seq._tentativeIndex = tentativeIndex;
-    seq._finalIndex = finalIndex;
+    // small padding after the reveal so the rail doesn't end abruptly
+    for (let p = 0; p < 4; p++) seq.push(pick());
     return seq;
   }
 
@@ -105,8 +99,10 @@
     document.body.appendChild(overlay);
 
     const rail = overlay.querySelector('.gu-rail');
-    const seq = buildSequence(finalGrade);
-    const tentativeIndex = seq._tentativeIndex || -1;
+    const finalKey = passFailKey(finalGrade);
+    const seq = finalKey
+      ? buildSequence(finalKey, PASS_FAIL_OPTIONS)
+      : buildSequence(finalGrade, GRADE_OPTIONS);
     const finalIndex = seq._finalIndex != null ? seq._finalIndex : (seq.length - 1);
     let revealed = false;
 
@@ -219,20 +215,6 @@
       mod.stop(now + 0.9); carrier.stop(now + 0.95);
     }
 
-    function playSmallPing() {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = 'triangle';
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.06, now + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(now); o.stop(now + 0.2);
-    }
-
     // initial offset so the scroll starts with first card visible in center
     const viewport = overlay.querySelector('.gu-stage');
 
@@ -256,16 +238,6 @@
 
       // play a tick sound on each step
       playTick();
-
-      // if we hit the tentative selection index, play a small celebration
-      if (idx === tentativeIndex) {
-        const candidate = cards[curIndex];
-        if (candidate) {
-          candidate.classList.add('gu-card-candidate');
-          playSmallPing();
-          setTimeout(() => candidate.classList.remove('gu-card-candidate'), 340);
-        }
-      }
 
       // if we reached the final reveal index and haven't revealed yet, reveal now and stop scrolling
       if (idx === finalIndex && !revealed) {
