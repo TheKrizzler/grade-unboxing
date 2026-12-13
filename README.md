@@ -5,6 +5,15 @@ Browser extension (Chrome and Firefox, built with WXT) that hides grades on http
 > [!NOTE]
 > **[AI:X](https://0rwx.com/)** AI is used to write and edit this extension. Most of it is adapted from existing defaults in WXT and the tooling, and everything is tested by use.
 
+## Installation
+
+1. Build the package: `bun run zip` (Chrome) or `bun run zip:firefox` (Firefox).
+2. Unzip `.output/grade-unboxing-1.1.0-chrome.zip` (or `...-firefox.zip`) into a folder.
+3. Load the folder:
+   - Chrome: `chrome://extensions` → enable "Developer mode" → "Load unpacked".
+   - Firefox: `about:debugging#/runtime/this-firefox` → "Load Temporary Add-on…" → select `manifest.json` in the folder.
+4. Open https://fsweb.no/studentweb/resultater.jsf and log in.
+
 ## Commands
 
 | Command                 | Purpose                                     |
