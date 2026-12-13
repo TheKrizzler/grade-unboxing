@@ -1,8 +1,14 @@
 import { browser } from 'wxt/browser';
 import { burstConfetti } from './confetti';
-import { cardImageUrl, classifyGradeText } from './grades';
-import type { CardKey } from './grades';
-import { fetchScaleIsLetter } from './histogram';
+import {
+  NORWEGIAN_PASS_ALTERNATIVES,
+  cardImageUrl,
+  classifyGradeText,
+  isLetterScaleLabel,
+  passKeyForScaleLabel,
+} from './grades';
+import type { CardKey, PassKey } from './grades';
+import { fetchScaleLabels } from './histogram';
 import { buildSequence } from './sequence';
 import { CaseSound } from './sound';
 
@@ -56,31 +62,43 @@ export function openCase(span: HTMLElement, realGrade: string): void {
   overlay.innerHTML = OVERLAY_HTML;
   document.body.appendChild(overlay);
 
-  void resolveFinalKey(span, realGrade).then((finalKey) =>
-    runCase(overlay, span, realGrade, finalKey),
-  );
+  void resolveWheel(span, realGrade).then((wheel) => runCase(overlay, span, realGrade, wheel));
 }
 
-async function resolveFinalKey(span: HTMLElement, realGrade: string): Promise<CardKey | null> {
+interface Wheel {
+  finalKey: CardKey | null;
+  passAlternatives: readonly PassKey[];
+}
+
+async function resolveWheel(span: HTMLElement, realGrade: string): Promise<Wheel> {
   const classification = classifyGradeText(realGrade);
-  if (!classification) return null;
-  if (classification.kind === 'resolved') return classification.key;
+  if (!classification) return { finalKey: null, passAlternatives: NORWEGIAN_PASS_ALTERNATIVES };
+  if (classification.kind === 'resolved') {
+    return { finalKey: classification.key, passAlternatives: classification.passAlternatives };
+  }
 
   const statsButton =
     span
       .closest<HTMLElement>('.col6Resultat')
       ?.querySelector<HTMLButtonElement>('button.statistikkButton') ?? null;
-  const isLetter = statsButton ? await fetchScaleIsLetter(statsButton).catch(() => null) : null;
-  if (isLetter === null) console.warn('Grade Unboxing: scale unknown, using pass/fail wheel');
-  return isLetter ? 'F' : 'fail';
+  const labels = statsButton ? await fetchScaleLabels(statsButton).catch(() => null) : null;
+  if (!labels) {
+    console.warn('Grade Unboxing: scale unknown, using pass/fail wheel');
+    return { finalKey: 'fail', passAlternatives: classification.passAlternatives };
+  }
+  if (labels.some(isLetterScaleLabel)) {
+    return { finalKey: 'F', passAlternatives: classification.passAlternatives };
+  }
+  const scalePassKeys = labels
+    .map(passKeyForScaleLabel)
+    .filter((key): key is PassKey => key !== null);
+  return {
+    finalKey: 'fail',
+    passAlternatives: scalePassKeys.length > 0 ? scalePassKeys : classification.passAlternatives,
+  };
 }
 
-function runCase(
-  overlay: HTMLElement,
-  span: HTMLElement,
-  realGrade: string,
-  finalKey: CardKey | null,
-): void {
+function runCase(overlay: HTMLElement, span: HTMLElement, realGrade: string, wheel: Wheel): void {
   if (!overlay.isConnected) return;
 
   const panel = requireElement<HTMLElement>(overlay, '.gu-panel');
@@ -88,7 +106,7 @@ function runCase(
   const rail = requireElement<HTMLElement>(overlay, '.gu-rail');
   const skipButton = requireElement<HTMLButtonElement>(overlay, '.gu-skip');
 
-  const { cards, revealIndex } = buildSequence(finalKey);
+  const { cards, revealIndex } = buildSequence(wheel.finalKey, wheel.passAlternatives);
   cards.forEach((key) => rail.appendChild(createCard(key, realGrade)));
 
   const railCards = Array.from(rail.querySelectorAll<HTMLElement>('.gu-card'));

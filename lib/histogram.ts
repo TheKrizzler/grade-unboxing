@@ -1,9 +1,7 @@
 const HISTOGRAM_RENDER_TARGET = 'histogramPopup:popup';
 const JSON_STRING_PATTERN = /var jsonString\s*=\s*'([^']*)'/;
 const LABEL_PATTERN = /"x":\s*"([^"]+)"/g;
-const LETTER_LABEL_PATTERN = /^[A-F]$/;
-
-export async function fetchScaleIsLetter(statsButton: HTMLButtonElement): Promise<boolean | null> {
+export async function fetchScaleLabels(statsButton: HTMLButtonElement): Promise<string[] | null> {
   const form = statsButton.form;
   if (!form || !statsButton.id) return null;
 
@@ -30,6 +28,5 @@ export async function fetchScaleIsLetter(statsButton: HTMLButtonElement): Promis
   if (!json) return null;
 
   const labels = [...json.matchAll(LABEL_PATTERN)].map((match) => match[1] ?? '');
-  if (labels.length === 0) return null;
-  return labels.some((label) => LETTER_LABEL_PATTERN.test(label));
+  return labels.length > 0 ? labels : null;
 }
