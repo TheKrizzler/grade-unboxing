@@ -24,7 +24,9 @@ function replaceGrade(span: HTMLElement, onOpen: OpenCaseHandler): void {
 
 export function observeGrades(onOpen: OpenCaseHandler): void {
   const scan = () => {
-    document.querySelectorAll<HTMLElement>(GRADE_SELECTOR).forEach((span) => replaceGrade(span, onOpen));
+    document
+      .querySelectorAll<HTMLElement>(GRADE_SELECTOR)
+      .forEach((span) => replaceGrade(span, onOpen));
   };
 
   let scanScheduled = false;

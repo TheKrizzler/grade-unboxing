@@ -30,7 +30,6 @@
   box-shadow: 0 20px 60px rgba(2, 6, 23, 0.8);
   color: #fff;
   text-align: center;
-  overflow: hidden;
 }
 
 .gu-title {
@@ -70,7 +69,9 @@
   font-weight: 700;
   box-shadow: 0 6px 18px rgba(2, 6, 23, 0.6);
   overflow: hidden;
-  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 
 .gu-card-img {
@@ -98,20 +99,24 @@
   border-radius: 2px;
   pointer-events: none;
   z-index: 3;
-  animation: gu-confetti-fall 1s ease-out forwards;
+  opacity: 0;
+  animation: gu-confetti-burst 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
 
-@keyframes gu-confetti-fall {
+@keyframes gu-confetti-burst {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+    transform: translate(-50%, -50%) rotate(0deg);
   }
-  60% {
+  35% {
     opacity: 1;
+    transform: translate(calc(-50% + var(--gu-dx) * 0.6), calc(-50% + var(--gu-rise)))
+      rotate(calc(var(--gu-spin) * 0.5));
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 160px)) rotate(var(--gu-spin)) scale(0.8);
+    transform: translate(calc(-50% + var(--gu-dx)), calc(-50% + var(--gu-rise) + var(--gu-fall)))
+      rotate(var(--gu-spin));
   }
 }
 

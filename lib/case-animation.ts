@@ -5,9 +5,13 @@ import type { CardKey } from './grades';
 import { buildSequence } from './sequence';
 import { CaseSound } from './sound';
 
-const START_DELAY_MS = 200;
-const BASE_STEP_MS = 90;
-const SLOWDOWN_START_RATIO = 0.45;
+const START_DELAY_MS = 100;
+const FAST_STEP_MS = 40;
+const MIN_END_STEP_MS = 400;
+const MAX_END_STEP_MS = 500;
+const SLIDE_MIN_MS = 60;
+const SLIDE_MAX_MS = 220;
+const SLIDE_RATIO = 0.8;
 const CLOSE_AFTER_REVEAL_MS = 500;
 
 const OVERLAY_HTML = `
@@ -63,11 +67,10 @@ export function openCase(span: HTMLElement, realGrade: string): void {
   const firstCard = railCards[0];
   const secondCard = railCards[1];
   const stepWidth = firstCard && secondCard ? secondCard.offsetLeft - firstCard.offsetLeft : 0;
-  const slowdownStart = cards.length * SLOWDOWN_START_RATIO;
 
+  const endStepMs = MIN_END_STEP_MS + Math.random() * (MAX_END_STEP_MS - MIN_END_STEP_MS);
   const sound = new CaseSound();
   let index = 0;
-  let delay = BASE_STEP_MS;
   let timer: number | undefined;
   let revealed = false;
   let closed = false;
@@ -76,7 +79,18 @@ export function openCase(span: HTMLElement, realGrade: string): void {
     const cardWidth = firstCard?.offsetWidth ?? 0;
     const cardCenter = position * stepWidth + cardWidth / 2;
     rail.style.transform = `translateX(${stage.clientWidth / 2 - cardCenter}px)`;
-    railCards.forEach((card, cardIndex) => card.classList.toggle('gu-card-current', cardIndex === position));
+    railCards.forEach((card, cardIndex) =>
+      card.classList.toggle('gu-card-current', cardIndex === position),
+    );
+  }
+
+  function nextStepDelay(): number {
+    const progress = Math.min(index / (revealIndex - 1), 1);
+    return Math.round(FAST_STEP_MS * (endStepMs / FAST_STEP_MS) ** progress);
+  }
+
+  function slideDuration(delay: number): number {
+    return Math.min(SLIDE_MAX_MS, Math.max(SLIDE_MIN_MS, Math.round(delay * SLIDE_RATIO)));
   }
 
   function advance(): void {
@@ -89,7 +103,8 @@ export function openCase(span: HTMLElement, realGrade: string): void {
       reveal();
       return;
     }
-    if (index > slowdownStart) delay += 20 + Math.floor((index / cards.length) * 35);
+    const delay = nextStepDelay();
+    rail.style.transition = `transform ${slideDuration(delay)}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
     timer = window.setTimeout(advance, delay);
   }
 
@@ -103,7 +118,7 @@ export function openCase(span: HTMLElement, realGrade: string): void {
     const finalCard = railCards[revealIndex];
     if (finalCard) {
       finalCard.classList.add('gu-card-selected');
-      burstConfetti(finalCard, panel);
+      burstConfetti(stage, panel);
     }
     sound.reveal();
     window.setTimeout(close, CLOSE_AFTER_REVEAL_MS);
@@ -125,7 +140,10 @@ export function openCase(span: HTMLElement, realGrade: string): void {
   skipButton.addEventListener('click', reveal);
   document.addEventListener('keydown', onKeydown);
 
+  rail.style.transition = 'none';
   centerOn(0);
+  void rail.offsetHeight;
+  rail.style.transition = '';
   skipButton.focus();
-  timer = window.setTimeout(advance, START_DELAY_MS + delay);
+  timer = window.setTimeout(advance, START_DELAY_MS + FAST_STEP_MS);
 }
