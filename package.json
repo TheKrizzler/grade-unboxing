@@ -1,0 +1,21 @@
+{
+  "name": "grade-unboxing",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Hide numeric/letter grades on studentweb and replace them with a case-opening animation.",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "compile": "tsc --noEmit",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "wxt": "^0.21.3"
+  }
+}

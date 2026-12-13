@@ -1,0 +1,131 @@
+import { browser } from 'wxt/browser';
+import { burstConfetti } from './confetti';
+import { cardImageUrl, toCardKey } from './grades';
+import type { CardKey } from './grades';
+import { buildSequence } from './sequence';
+import { CaseSound } from './sound';
+
+const START_DELAY_MS = 200;
+const BASE_STEP_MS = 90;
+const SLOWDOWN_START_RATIO = 0.45;
+const CLOSE_AFTER_REVEAL_MS = 500;
+
+const OVERLAY_HTML = `
+  <div class="gu-panel" role="dialog" aria-modal="true" aria-labelledby="gu-title">
+    <div class="gu-title" id="gu-title">Unboxing...</div>
+    <div class="gu-stage">
+      <div class="gu-rail"></div>
+    </div>
+    <div class="gu-controls">
+      <button class="gu-skip" type="button">Reveal</button>
+    </div>
+  </div>
+`;
+
+function requireElement<T extends Element>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector);
+  if (!element) throw new Error(`Grade Unboxing: missing ${selector}`);
+  return element;
+}
+
+function createCard(key: CardKey | null, fallbackLabel: string): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'gu-card';
+  if (key) {
+    const image = document.createElement('img');
+    image.className = 'gu-card-img';
+    image.alt = key;
+    image.src = browser.runtime.getURL(cardImageUrl(key));
+    card.appendChild(image);
+  } else {
+    card.textContent = fallbackLabel;
+  }
+  return card;
+}
+
+export function openCase(span: HTMLElement, realGrade: string): void {
+  if (document.querySelector('.gu-overlay')) return;
+
+  const overlay = document.createElement('div');
+  overlay.className = 'gu-overlay';
+  overlay.innerHTML = OVERLAY_HTML;
+  document.body.appendChild(overlay);
+
+  const panel = requireElement<HTMLElement>(overlay, '.gu-panel');
+  const stage = requireElement<HTMLElement>(overlay, '.gu-stage');
+  const rail = requireElement<HTMLElement>(overlay, '.gu-rail');
+  const skipButton = requireElement<HTMLButtonElement>(overlay, '.gu-skip');
+
+  const { cards, revealIndex } = buildSequence(toCardKey(realGrade));
+  cards.forEach((key) => rail.appendChild(createCard(key, realGrade)));
+
+  const railCards = Array.from(rail.querySelectorAll<HTMLElement>('.gu-card'));
+  const firstCard = railCards[0];
+  const secondCard = railCards[1];
+  const stepWidth = firstCard && secondCard ? secondCard.offsetLeft - firstCard.offsetLeft : 0;
+  const slowdownStart = cards.length * SLOWDOWN_START_RATIO;
+
+  const sound = new CaseSound();
+  let index = 0;
+  let delay = BASE_STEP_MS;
+  let timer: number | undefined;
+  let revealed = false;
+  let closed = false;
+
+  function centerOn(position: number): void {
+    const cardWidth = firstCard?.offsetWidth ?? 0;
+    const cardCenter = position * stepWidth + cardWidth / 2;
+    rail.style.transform = `translateX(${stage.clientWidth / 2 - cardCenter}px)`;
+    railCards.forEach((card, cardIndex) => card.classList.toggle('gu-card-current', cardIndex === position));
+  }
+
+  function advance(): void {
+    if (closed) return;
+    index += 1;
+    centerOn(index);
+    sound.tick();
+
+    if (index === revealIndex) {
+      reveal();
+      return;
+    }
+    if (index > slowdownStart) delay += 20 + Math.floor((index / cards.length) * 35);
+    timer = window.setTimeout(advance, delay);
+  }
+
+  function reveal(): void {
+    if (revealed || closed) return;
+    revealed = true;
+    window.clearTimeout(timer);
+    centerOn(revealIndex);
+
+    span.textContent = realGrade;
+    const finalCard = railCards[revealIndex];
+    if (finalCard) {
+      finalCard.classList.add('gu-card-selected');
+      burstConfetti(finalCard, panel);
+    }
+    sound.reveal();
+    window.setTimeout(close, CLOSE_AFTER_REVEAL_MS);
+  }
+
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    window.clearTimeout(timer);
+    document.removeEventListener('keydown', onKeydown);
+    sound.dispose();
+    overlay.remove();
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') close();
+  }
+
+  skipButton.addEventListener('click', reveal);
+  document.addEventListener('keydown', onKeydown);
+
+  centerOn(0);
+  skipButton.focus();
+  timer = window.setTimeout(advance, START_DELAY_MS + delay);
+}
