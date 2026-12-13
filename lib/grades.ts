@@ -9,9 +9,13 @@ export type PassKey = (typeof PASS_KEYS)[number];
 export type CardKey = (typeof CARD_KEYS)[number];
 export type PassFailKey = PassKey | 'fail';
 
-const FAIL_PATTERN = /^(ikke\s+(godkjent|bestått)|stryk)/i;
-const PASS_B_PATTERN = /^bestått/i;
-const PASS_G_PATTERN = /^godkjent/i;
+const PASS_B_TEXT = /^(bestått|greidd|passed)$/i;
+const PASS_G_TEXT = /^(godkjent|godkjend|approved)$/i;
+const FAIL_TEXT = /^(ikke|ikkje)\s+(godkjent|godkjend)$/i;
+
+const NOT_PASS_TEXT = /^((ikke\s+bestått)|(ikkje\s+greidd)|failed)$/i;
+
+export type GradeClassification = { kind: 'resolved'; key: CardKey } | { kind: 'scaleCheck' };
 
 export function isPassKey(key: CardKey): key is PassKey {
   return key === 'passB' || key === 'passG';
@@ -21,11 +25,15 @@ export function isPassFailKey(key: CardKey): key is PassFailKey {
   return isPassKey(key) || key === 'fail';
 }
 
-export function toCardKey(gradeText: string): CardKey | null {
-  if (FAIL_PATTERN.test(gradeText)) return 'fail';
-  if (PASS_B_PATTERN.test(gradeText)) return 'passB';
-  if (PASS_G_PATTERN.test(gradeText)) return 'passG';
-  return (CARD_KEYS as readonly string[]).includes(gradeText) ? (gradeText as CardKey) : null;
+export function classifyGradeText(gradeText: string): GradeClassification | null {
+  const text = gradeText.trim().replace(/\s+/g, ' ');
+  if (PASS_B_TEXT.test(text)) return { kind: 'resolved', key: 'passB' };
+  if (PASS_G_TEXT.test(text)) return { kind: 'resolved', key: 'passG' };
+  if (FAIL_TEXT.test(text)) return { kind: 'resolved', key: 'fail' };
+  if (NOT_PASS_TEXT.test(text)) return { kind: 'scaleCheck' };
+  return (LETTER_GRADES as readonly string[]).includes(text)
+    ? { kind: 'resolved', key: text as LetterGrade }
+    : null;
 }
 
 export function cardImageUrl(key: CardKey): `/assets/grades/grade-${CardKey}.svg` {

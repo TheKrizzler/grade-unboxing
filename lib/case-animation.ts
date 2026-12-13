@@ -1,7 +1,8 @@
 import { browser } from 'wxt/browser';
 import { burstConfetti } from './confetti';
-import { cardImageUrl, toCardKey } from './grades';
+import { cardImageUrl, classifyGradeText } from './grades';
 import type { CardKey } from './grades';
+import { fetchScaleIsLetter } from './histogram';
 import { buildSequence } from './sequence';
 import { CaseSound } from './sound';
 
@@ -55,12 +56,39 @@ export function openCase(span: HTMLElement, realGrade: string): void {
   overlay.innerHTML = OVERLAY_HTML;
   document.body.appendChild(overlay);
 
+  void resolveFinalKey(span, realGrade).then((finalKey) =>
+    runCase(overlay, span, realGrade, finalKey),
+  );
+}
+
+async function resolveFinalKey(span: HTMLElement, realGrade: string): Promise<CardKey | null> {
+  const classification = classifyGradeText(realGrade);
+  if (!classification) return null;
+  if (classification.kind === 'resolved') return classification.key;
+
+  const statsButton =
+    span
+      .closest<HTMLElement>('.col6Resultat')
+      ?.querySelector<HTMLButtonElement>('button.statistikkButton') ?? null;
+  const isLetter = statsButton ? await fetchScaleIsLetter(statsButton).catch(() => null) : null;
+  if (isLetter === null) console.warn('Grade Unboxing: scale unknown, using pass/fail wheel');
+  return isLetter ? 'F' : 'fail';
+}
+
+function runCase(
+  overlay: HTMLElement,
+  span: HTMLElement,
+  realGrade: string,
+  finalKey: CardKey | null,
+): void {
+  if (!overlay.isConnected) return;
+
   const panel = requireElement<HTMLElement>(overlay, '.gu-panel');
   const stage = requireElement<HTMLElement>(overlay, '.gu-stage');
   const rail = requireElement<HTMLElement>(overlay, '.gu-rail');
   const skipButton = requireElement<HTMLButtonElement>(overlay, '.gu-skip');
 
-  const { cards, revealIndex } = buildSequence(toCardKey(realGrade));
+  const { cards, revealIndex } = buildSequence(finalKey);
   cards.forEach((key) => rail.appendChild(createCard(key, realGrade)));
 
   const railCards = Array.from(rail.querySelectorAll<HTMLElement>('.gu-card'));
